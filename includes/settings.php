@@ -30,9 +30,28 @@ function wpm_settings_page() {
   if (!current_user_can('manage_options')) {
     return;
   }
+
+  $test_notice = null;
+  if (isset($_POST['wpm_send_test'])) {
+    if (!isset($_POST['wpm_test_nonce']) || !wp_verify_nonce($_POST['wpm_test_nonce'], 'wpm_send_test')) {
+      $test_notice = ['error', 'Invalid request, please try again.'];
+    } elseif (wpm_api_url() === '' || wpm_api_token() === '') {
+      $test_notice = ['error', 'Mailer API is not configured. Save the API URL and token first.'];
+    } else {
+      // Goes through wp_mail(), i.e. the plugin override and the API.
+      $admin_email = get_option('admin_email');
+      $sent = wp_mail($admin_email, 'WP Mailer API test email', 'This is a test email sent from your WordPress site through the mailer API.');
+      $test_notice = $sent
+        ? ['success', "Test email sent to $admin_email."]
+        : ['error', 'Test email failed. Check the PHP error log for details.'];
+    }
+  }
   ?>
   <div class="wrap">
     <h1>Mailer API</h1>
+    <?php if ($test_notice) : ?>
+      <div class="notice notice-<?php echo $test_notice[0] === 'success' ? 'success' : 'error'; ?>"><p><?php echo esc_html($test_notice[1]); ?></p></div>
+    <?php endif; ?>
     <p>WordPress emails are sent through the remote mailer-php-api endpoint below. Alternatively define <code>MAILER_API_URL</code>, <code>MAILER_API_TOKEN</code>, <code>MAILER_FROM_EMAIL</code> and <code>MAILER_FROM_NAME</code> in <code>wp-config.php</code>.</p>
     <form method="post" action="options.php" class="wpm-settings-form">
       <?php settings_fields('wpm_settings'); ?>
@@ -65,6 +84,17 @@ function wpm_settings_page() {
       </table>
       <?php submit_button(); ?>
     </form>
+    <hr />
+    <h2>Test email</h2>
+    <?php if (wpm_api_url() !== '' && wpm_api_token() !== '') : ?>
+      <p>Send a test email through the mailer API to the site admin email: <code><?php echo esc_html(get_option('admin_email')); ?></code></p>
+      <form method="post" action="">
+        <?php wp_nonce_field('wpm_send_test', 'wpm_test_nonce'); ?>
+        <?php submit_button('Send test email', 'secondary', 'wpm_send_test'); ?>
+      </form>
+    <?php else : ?>
+      <p>Configure the API URL and token above to enable the test email.</p>
+    <?php endif; ?>
   </div>
   <?php
 }

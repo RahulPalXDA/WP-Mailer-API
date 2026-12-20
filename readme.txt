@@ -3,7 +3,7 @@ Tags: smtp, mail, wp_mail, api, email
 Requires at least: 5.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 Author: Rahul Pal XDA
 License: GPLv2 or later
 
@@ -62,6 +62,9 @@ No. For security, attachments are restricted to files inside the WordPress uploa
 anything else makes `wp_mail()` return `false`.
 
 == Changelog ==
+
+= 1.4.0 =
+* Added a "Send test email" button on the settings page that sends a test email through the API to the site admin email.
 
 = 1.3.0 =
 * Restructured into includes/ and assets/ directories, added uninstall.php, and set the plugin author to Rahul Pal XDA.
