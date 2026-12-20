@@ -1,0 +1,51 @@
+=== WP Mailer API ===
+Tags: smtp, mail, wp_mail, api, email
+Requires at least: 5.0
+Tested up to: 6.7
+Requires PHP: 7.4
+Stable tag: 1.0.0
+License: GPLv2 or later
+
+Send WordPress emails through a remote mailer-php-api server over HTTPS instead of the local mail server.
+
+== Description ==
+
+This plugin overrides WordPress's pluggable `wp_mail()` function and forwards every email to a remote
+[mailer-php-api](https://github.com) endpoint. The API server (PHP + PHPMailer) does the actual sending,
+so this only works when the WordPress server's SMTP ports are blocked — the WordPress server just needs
+outbound HTTPS (port 443).
+
+If no API endpoint is configured, the plugin does not override `wp_mail()` and WordPress uses its default behavior.
+
+== Installation ==
+
+1. Copy this folder to `wp-content/plugins/` on the WordPress server.
+2. Activate the plugin.
+3. Go to **Settings → Mailer API** and enter:
+   - **API URL**: full URL of the API endpoint, e.g. `https://mail.example.com/index.php`
+   - **API token**: the `api_token` value from the API server's `config.ini`.
+
+Alternatively, define these constants in `wp-config.php` (they take precedence over the settings page):
+
+```php
+define('MAILER_API_URL', 'https://mail.example.com/index.php');
+define('MAILER_API_TOKEN', 'SECRET_API_TOKEN');
+```
+
+On the API server, copy `www/` and set up `config.ini` as described in the mailer-php-api README.
+
+== Frequently Asked Questions ==
+
+= Which wp_mail() features are supported? =
+
+To (single or multiple recipients), Subject, plain-text and HTML bodies, From header, and file attachments.
+
+= Which features are not supported? =
+
+Cc, Bcc, Reply-To and custom headers. If such a header is passed, `wp_mail()` returns `false` and an
+entry is written to the PHP error log, so the email is not silently sent with missing recipients.
+
+== Changelog ==
+
+= 1.0.0 =
+* Initial release.
