@@ -3,7 +3,8 @@ Tags: smtp, mail, wp_mail, api, email
 Requires at least: 5.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
+Author: Rahul Pal XDA
 License: GPLv2 or later
 
 Send WordPress emails through a remote mailer-php-api server over HTTPS instead of the local mail server.
@@ -61,6 +62,9 @@ No. For security, attachments are restricted to files inside the WordPress uploa
 anything else makes `wp_mail()` return `false`.
 
 == Changelog ==
+
+= 1.3.0 =
+* Restructured into includes/ and assets/ directories, added uninstall.php, and set the plugin author to Rahul Pal XDA.
 
 = 1.2.0 =
 * Security hardening: API URL must use HTTPS (insecure URLs disable the override), attachments restricted to the uploads directory, settings sanitization callbacks, API token field is now password-type.
