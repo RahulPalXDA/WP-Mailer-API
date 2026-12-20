@@ -19,7 +19,12 @@ if (wpm_api_url() !== '' && wpm_api_token() !== '') {
       $header_lines = preg_split('/\r\n|\r|\n/', $headers);
     }
 
-    $to_array = is_array($to) ? array_values($to) : [$to];
+    $to_array = [];
+    foreach ((is_array($to) ? $to : [$to]) as $recipient) {
+      if (is_string($recipient)) {
+        $to_array = array_merge($to_array, wpm_parse_addresses($recipient));
+      }
+    }
     $from_email = null;
     $from_name = '';
     $reply_to_email = null;
@@ -60,6 +65,10 @@ if (wpm_api_url() !== '' && wpm_api_token() !== '') {
     } elseif ($configured_from_name !== '') {
       $from_name = $configured_from_name;
     }
+
+    $to_array = wpm_unique_addresses($to_array);
+    $cc = wpm_unique_addresses($cc);
+    $bcc = wpm_unique_addresses($bcc);
 
     $fields = [
       'to_email' => implode(',', $to_array),
@@ -145,7 +154,9 @@ if (wpm_api_url() !== '' && wpm_api_token() !== '') {
 
     $code = wp_remote_retrieve_response_code($response);
     if ($code !== 200) {
-      error_log("WP Mailer API: server returned HTTP $code");
+      $resp_body = trim(preg_replace('/\s+/', ' ', substr((string) wp_remote_retrieve_body($response), 0, 200)));
+      $detail = $resp_body !== '' ? " ($resp_body)" : '';
+      error_log("WP Mailer API: server returned HTTP $code$detail");
       return false;
     }
     return true;
