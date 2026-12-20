@@ -3,7 +3,7 @@ Tags: smtp, mail, wp_mail, api, email
 Requires at least: 5.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 
 Send WordPress emails through a remote mailer-php-api server over HTTPS instead of the local mail server.
@@ -22,7 +22,8 @@ If no API endpoint is configured, the plugin does not override `wp_mail()` and W
 1. Copy this folder to `wp-content/plugins/` on the WordPress server.
 2. Activate the plugin.
 3. Go to **Settings → Mailer API** and enter:
-   - **API URL**: full URL of the API endpoint, e.g. `https://mail.example.com/index.php`
+   - **API URL**: full URL of the API endpoint, e.g. `https://mail.example.com/index.php`.
+     Must use HTTPS (`http://` is allowed only for localhost); insecure URLs disable the override.
    - **API token**: the `api_token` value from the API server's `config.ini`.
    - **From email / From name** (optional): override the sender of all outgoing emails when set.
 
@@ -54,7 +55,15 @@ or an SMTP plugin, not both.
 Emails sent without `wp_mail()`: direct PHP `mail()` calls, plugins bundling their own SMTP/
 PHPMailer libraries, or mail provider SDKs (SendGrid, Mailgun, etc.).
 
+= Can attachments be any local file? =
+
+No. For security, attachments are restricted to files inside the WordPress uploads directory;
+anything else makes `wp_mail()` return `false`.
+
 == Changelog ==
+
+= 1.2.0 =
+* Security hardening: API URL must use HTTPS (insecure URLs disable the override), attachments restricted to the uploads directory, settings sanitization callbacks, API token field is now password-type.
 
 = 1.1.0 =
 * Added From email and From name settings (and MAILER_FROM_EMAIL / MAILER_FROM_NAME constants) that override the sender when set.

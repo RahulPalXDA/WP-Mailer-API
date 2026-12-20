@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP Mailer API
  * Description: Sends all wp_mail() emails through a remote mailer-php-api endpoint over HTTPS, instead of the local mail server. Useful when the WordPress server's SMTP ports are blocked. If no API is configured, WordPress's default wp_mail() is used.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires PHP: 7.4
  * License: GPLv2 or later
  */
@@ -11,8 +11,33 @@ if (!defined('ABSPATH')) {
   exit;
 }
 
+function wpm_is_secure_url($url) {
+  $parts = parse_url($url);
+  $scheme = strtolower($parts['scheme'] ?? '');
+  if ($scheme === 'https') {
+    return true;
+  }
+  if ($scheme === 'http') {
+    // cleartext is only acceptable for local testing
+    return in_array(strtolower($parts['host'] ?? ''), ['localhost', '127.0.0.1', '::1'], true);
+  }
+  return false;
+}
+
 function wpm_api_url() {
-  return defined('MAILER_API_URL') ? MAILER_API_URL : get_option('wpm_api_url', '');
+  $url = defined('MAILER_API_URL') ? MAILER_API_URL : get_option('wpm_api_url', '');
+  // Insecure URLs disable the override entirely, so the API token
+  // and email contents are never sent in cleartext.
+  return wpm_is_secure_url($url) ? $url : '';
+}
+
+function wpm_sanitize_api_url($value) {
+  $value = trim($value);
+  if (!wpm_is_secure_url($value)) {
+    add_settings_error('wpm_settings', 'wpm_api_url', 'API URL must use HTTPS (http:// is allowed only for localhost). The setting was not saved.');
+    return '';
+  }
+  return esc_url_raw($value);
 }
 
 function wpm_api_token() {
@@ -141,12 +166,20 @@ if (wpm_api_url() !== '' && wpm_api_token() !== '') {
     }
 
     $attachments = is_array($attachments) ? array_values($attachments) : [$attachments];
+    $upload_dir = wp_upload_dir();
+    $uploads_basedir = realpath($upload_dir['basedir'] ?? '');
+    $safe_attachments = [];
     foreach ($attachments as $file) {
-      if (!is_string($file) || !is_readable($file)) {
-        error_log("WP Mailer API: attachment not readable '$file', email not sent");
+      $real = is_string($file) ? realpath($file) : false;
+      // Only files inside the WordPress uploads directory may be sent,
+      // so user-influenced paths cannot exfiltrate arbitrary local files.
+      if ($real === false || $uploads_basedir === false || strpos($real, $uploads_basedir . DIRECTORY_SEPARATOR) !== 0 || !is_readable($real)) {
+        error_log('WP Mailer API: attachment is outside the uploads directory or not readable, email not sent');
         return false;
       }
+      $safe_attachments[] = $real;
     }
+    $attachments = $safe_attachments;
 
     if (count($attachments) > 0) {
       $boundary = 'wpm-' . md5(uniqid((string) mt_rand(), true));
@@ -190,10 +223,10 @@ if (wpm_api_url() !== '' && wpm_api_token() !== '') {
 }
 
 function wpm_register_settings() {
-  register_setting('wpm_settings', 'wpm_api_url');
-  register_setting('wpm_settings', 'wpm_api_token');
-  register_setting('wpm_settings', 'wpm_from_email');
-  register_setting('wpm_settings', 'wpm_from_name');
+  register_setting('wpm_settings', 'wpm_api_url', ['sanitize_callback' => 'wpm_sanitize_api_url']);
+  register_setting('wpm_settings', 'wpm_api_token', ['sanitize_callback' => 'sanitize_text_field']);
+  register_setting('wpm_settings', 'wpm_from_email', ['sanitize_callback' => 'sanitize_email']);
+  register_setting('wpm_settings', 'wpm_from_name', ['sanitize_callback' => 'sanitize_text_field']);
 }
 add_action('admin_init', 'wpm_register_settings');
 
@@ -215,11 +248,14 @@ function wpm_settings_page() {
       <table class="form-table">
         <tr>
           <th scope="row"><label for="wpm_api_url">API URL</label></th>
-          <td><input class="regular-text" type="url" id="wpm_api_url" name="wpm_api_url" value="<?php echo esc_attr(get_option('wpm_api_url', '')); ?>" placeholder="https://example.com/mailer/index.php" /></td>
+          <td>
+            <input class="regular-text" type="url" id="wpm_api_url" name="wpm_api_url" value="<?php echo esc_attr(get_option('wpm_api_url', '')); ?>" placeholder="https://example.com/mailer/index.php" />
+            <p class="description">Must use HTTPS (http:// is allowed only for localhost).</p>
+          </td>
         </tr>
         <tr>
           <th scope="row"><label for="wpm_api_token">API token</label></th>
-          <td><input class="regular-text" type="text" id="wpm_api_token" name="wpm_api_token" value="<?php echo esc_attr(get_option('wpm_api_token', '')); ?>" /></td>
+          <td><input class="regular-text" type="password" id="wpm_api_token" name="wpm_api_token" value="<?php echo esc_attr(get_option('wpm_api_token', '')); ?>" autocomplete="off" /></td>
         </tr>
         <tr>
           <th scope="row"><label for="wpm_from_email">From email</label></th>
