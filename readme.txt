@@ -38,12 +38,18 @@ On the API server, copy `www/` and set up `config.ini` as described in the maile
 
 = Which wp_mail() features are supported? =
 
-To (single or multiple recipients), Subject, plain-text and HTML bodies, From header, and file attachments.
+To (single or multiple recipients, including a `To:` header), Subject, plain-text and HTML bodies,
+From, Reply-To, Cc, Bcc, custom headers, and file attachments.
 
-= Which features are not supported? =
+= Can I use this together with WP Mail SMTP or similar plugins? =
 
-Cc, Bcc, Reply-To and custom headers. If such a header is passed, `wp_mail()` returns `false` and an
-entry is written to the PHP error log, so the email is not silently sent with missing recipients.
+No. Those plugins override `wp_mail()` too, and only one override wins. Use either this plugin
+or an SMTP plugin, not both.
+
+= Which emails are not affected by this plugin? =
+
+Emails sent without `wp_mail()`: direct PHP `mail()` calls, plugins bundling their own SMTP/
+PHPMailer libraries, or mail provider SDKs (SendGrid, Mailgun, etc.).
 
 == Changelog ==
 

@@ -19,6 +19,31 @@ function wpm_api_token() {
   return defined('MAILER_API_TOKEN') ? MAILER_API_TOKEN : get_option('wpm_api_token', '');
 }
 
+// Parses "Name <email>" or a plain address into [name, email].
+function wpm_parse_mailbox($value) {
+  if (preg_match('/^(.*)<([^>]+)>$/', trim($value), $m)) {
+    return [trim($m[1], " \t\"'"), trim($m[2])];
+  }
+  return ['', trim($value)];
+}
+
+// Parses a comma-separated list of addresses, stripping display names.
+function wpm_parse_addresses($value) {
+  $addresses = [];
+  foreach (explode(',', $value) as $part) {
+    $part = trim($part);
+    if ($part === '') {
+      continue;
+    }
+    if (preg_match('/<([^>]+)>/', $part, $m)) {
+      $addresses[] = trim($m[1]);
+    } else {
+      $addresses[] = $part;
+    }
+  }
+  return $addresses;
+}
+
 // Only override wp_mail() when an API endpoint is configured.
 // Otherwise WordPress's default wp_mail() (pluggable.php) applies.
 if (wpm_api_url() !== '' && wpm_api_token() !== '') {
@@ -31,8 +56,14 @@ if (wpm_api_url() !== '' && wpm_api_token() !== '') {
       $header_lines = preg_split('/\r\n|\r|\n/', $headers);
     }
 
+    $to_array = is_array($to) ? array_values($to) : [$to];
     $from_email = null;
     $from_name = '';
+    $reply_to_email = null;
+    $reply_to_name = '';
+    $cc = [];
+    $bcc = [];
+    $custom_headers = [];
     $is_html = false;
 
     foreach ($header_lines as $header) {
@@ -41,25 +72,24 @@ if (wpm_api_url() !== '' && wpm_api_token() !== '') {
         continue;
       }
       if (stripos($header, 'From:') === 0) {
-        $value = trim(substr($header, 5));
-        if (preg_match('/^(.*)<([^>]+)>$/', $value, $m)) {
-          $from_name = trim($m[1], " \t\"'");
-          $from_email = trim($m[2]);
-        } else {
-          $from_email = $value;
-        }
+        [$from_name, $from_email] = wpm_parse_mailbox(substr($header, 5));
+      } elseif (stripos($header, 'Reply-To:') === 0) {
+        [$reply_to_name, $reply_to_email] = wpm_parse_mailbox(substr($header, 9));
+      } elseif (stripos($header, 'Cc:') === 0) {
+        $cc = array_merge($cc, wpm_parse_addresses(substr($header, 3)));
+      } elseif (stripos($header, 'Bcc:') === 0) {
+        $bcc = array_merge($bcc, wpm_parse_addresses(substr($header, 4)));
+      } elseif (stripos($header, 'To:') === 0) {
+        $to_array = array_merge($to_array, wpm_parse_addresses(substr($header, 3)));
       } elseif (stripos($header, 'Content-Type:') === 0) {
         $is_html = stripos($header, 'text/html') !== false;
       } else {
-        // Cc, Bcc, Reply-To and custom headers are not supported by the API yet.
-        // Fail loudly instead of silently dropping recipients or headers.
-        error_log("WP Mailer API: unsupported header '$header', email not sent");
-        return false;
+        $custom_headers[] = $header;
       }
     }
 
     $fields = [
-      'to_email' => is_array($to) ? implode(',', $to) : $to,
+      'to_email' => implode(',', $to_array),
       'subject' => $subject,
     ];
 
@@ -75,6 +105,21 @@ if (wpm_api_url() !== '' && wpm_api_token() !== '') {
       if ($from_name !== '') {
         $fields['from_name'] = $from_name;
       }
+    }
+    if (count($cc) > 0) {
+      $fields['cc_email'] = implode(',', $cc);
+    }
+    if (count($bcc) > 0) {
+      $fields['bcc_email'] = implode(',', $bcc);
+    }
+    if ($reply_to_email !== null) {
+      $fields['reply_to_email'] = $reply_to_email;
+      if ($reply_to_name !== '') {
+        $fields['reply_to_name'] = $reply_to_name;
+      }
+    }
+    if (count($custom_headers) > 0) {
+      $fields['custom_headers'] = implode("\n", $custom_headers);
     }
 
     $attachments = is_array($attachments) ? array_values($attachments) : [$attachments];
