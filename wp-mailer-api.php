@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP Mailer API
  * Description: Sends all wp_mail() emails through a remote mailer-php-api endpoint over HTTPS, instead of the local mail server. Useful when the WordPress server's SMTP ports are blocked. If no API is configured, WordPress's default wp_mail() is used.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires PHP: 7.4
  * License: GPLv2 or later
  */
@@ -17,6 +17,14 @@ function wpm_api_url() {
 
 function wpm_api_token() {
   return defined('MAILER_API_TOKEN') ? MAILER_API_TOKEN : get_option('wpm_api_token', '');
+}
+
+function wpm_from_email() {
+  return defined('MAILER_FROM_EMAIL') ? MAILER_FROM_EMAIL : get_option('wpm_from_email', '');
+}
+
+function wpm_from_name() {
+  return defined('MAILER_FROM_NAME') ? MAILER_FROM_NAME : get_option('wpm_from_name', '');
 }
 
 // Parses "Name <email>" or a plain address into [name, email].
@@ -86,6 +94,16 @@ if (wpm_api_url() !== '' && wpm_api_token() !== '') {
       } else {
         $custom_headers[] = $header;
       }
+    }
+
+    // Plugin settings override the From header when set.
+    $configured_from_email = wpm_from_email();
+    $configured_from_name = wpm_from_name();
+    if ($configured_from_email !== '') {
+      $from_email = $configured_from_email;
+      $from_name = $configured_from_name;
+    } elseif ($configured_from_name !== '') {
+      $from_name = $configured_from_name;
     }
 
     $fields = [
@@ -174,6 +192,8 @@ if (wpm_api_url() !== '' && wpm_api_token() !== '') {
 function wpm_register_settings() {
   register_setting('wpm_settings', 'wpm_api_url');
   register_setting('wpm_settings', 'wpm_api_token');
+  register_setting('wpm_settings', 'wpm_from_email');
+  register_setting('wpm_settings', 'wpm_from_name');
 }
 add_action('admin_init', 'wpm_register_settings');
 
@@ -189,7 +209,7 @@ function wpm_settings_page() {
   ?>
   <div class="wrap">
     <h1>Mailer API</h1>
-    <p>WordPress emails are sent through the remote mailer-php-api endpoint below. Alternatively define <code>MAILER_API_URL</code> and <code>MAILER_API_TOKEN</code> in <code>wp-config.php</code>.</p>
+    <p>WordPress emails are sent through the remote mailer-php-api endpoint below. Alternatively define <code>MAILER_API_URL</code>, <code>MAILER_API_TOKEN</code>, <code>MAILER_FROM_EMAIL</code> and <code>MAILER_FROM_NAME</code> in <code>wp-config.php</code>.</p>
     <form method="post" action="options.php">
       <?php settings_fields('wpm_settings'); ?>
       <table class="form-table">
@@ -200,6 +220,20 @@ function wpm_settings_page() {
         <tr>
           <th scope="row"><label for="wpm_api_token">API token</label></th>
           <td><input class="regular-text" type="text" id="wpm_api_token" name="wpm_api_token" value="<?php echo esc_attr(get_option('wpm_api_token', '')); ?>" /></td>
+        </tr>
+        <tr>
+          <th scope="row"><label for="wpm_from_email">From email</label></th>
+          <td>
+            <input class="regular-text" type="email" id="wpm_from_email" name="wpm_from_email" value="<?php echo esc_attr(get_option('wpm_from_email', '')); ?>" placeholder="noreply@example.com" />
+            <p class="description">Optional. Overrides the From address of outgoing emails when set.</p>
+          </td>
+        </tr>
+        <tr>
+          <th scope="row"><label for="wpm_from_name">From name</label></th>
+          <td>
+            <input class="regular-text" type="text" id="wpm_from_name" name="wpm_from_name" value="<?php echo esc_attr(get_option('wpm_from_name', '')); ?>" placeholder="My Site" />
+            <p class="description">Optional. Overrides the From name of outgoing emails when set.</p>
+          </td>
         </tr>
       </table>
       <?php submit_button(); ?>

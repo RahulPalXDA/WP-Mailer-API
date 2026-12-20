@@ -3,7 +3,7 @@ Tags: smtp, mail, wp_mail, api, email
 Requires at least: 5.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 
 Send WordPress emails through a remote mailer-php-api server over HTTPS instead of the local mail server.
@@ -24,12 +24,15 @@ If no API endpoint is configured, the plugin does not override `wp_mail()` and W
 3. Go to **Settings → Mailer API** and enter:
    - **API URL**: full URL of the API endpoint, e.g. `https://mail.example.com/index.php`
    - **API token**: the `api_token` value from the API server's `config.ini`.
+   - **From email / From name** (optional): override the sender of all outgoing emails when set.
 
 Alternatively, define these constants in `wp-config.php` (they take precedence over the settings page):
 
 ```php
 define('MAILER_API_URL', 'https://mail.example.com/index.php');
 define('MAILER_API_TOKEN', 'SECRET_API_TOKEN');
+define('MAILER_FROM_EMAIL', 'noreply@example.com'); // optional override
+define('MAILER_FROM_NAME', 'My Site');              // optional override
 ```
 
 On the API server, copy `www/` and set up `config.ini` as described in the mailer-php-api README.
@@ -52,6 +55,10 @@ Emails sent without `wp_mail()`: direct PHP `mail()` calls, plugins bundling the
 PHPMailer libraries, or mail provider SDKs (SendGrid, Mailgun, etc.).
 
 == Changelog ==
+
+= 1.1.0 =
+* Added From email and From name settings (and MAILER_FROM_EMAIL / MAILER_FROM_NAME constants) that override the sender when set.
+* Added support for Cc, Bcc, Reply-To, To: and custom headers.
 
 = 1.0.0 =
 * Initial release.
